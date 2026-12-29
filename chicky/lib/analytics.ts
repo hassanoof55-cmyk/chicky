@@ -4,7 +4,7 @@ import type { Product, ProductSize } from '../types';
 
 export type AnalyticsConsent = 'unknown' | 'accepted' | 'rejected';
 export type CommerceEvent = 'view_item_list' | 'select_item' | 'view_item' | 'add_to_cart'
-  | 'remove_from_cart' | 'view_cart' | 'begin_checkout' | 'add_shipping_info' | 'add_payment_info';
+  | 'order_submitted' | 'remove_from_cart' | 'view_cart' | 'begin_checkout' | 'add_shipping_info' | 'add_payment_info';
 export interface AnalyticsItem {
   readonly item_id: string;
   readonly item_name: string;
@@ -23,7 +23,7 @@ export const ANALYTICS_CONSENT_EVENT = 'chicky:analytics-consent';
 const CONSENT_KEY = 'chicky.analytics-consent';
 const events = new Set<string>([
   'view_item_list', 'select_item', 'view_item', 'add_to_cart', 'remove_from_cart',
-  'view_cart', 'begin_checkout', 'add_shipping_info', 'add_payment_info',
+  'view_cart', 'order_submitted', 'begin_checkout', 'add_shipping_info', 'add_payment_info',
 ]);
 // Accept only frozen snapshots made from catalog products, never arbitrary checkout objects.
 const catalogItems = new WeakSet<object>();
@@ -262,7 +262,7 @@ export function trackCommerce(event: CommerceEvent, items: readonly (AnalyticsIt
   // the exact catalog category on these items, never arbitrary list labels.
   if (identifier(extra?.item_list_id) && safeItems.some(item => item.item_category === extra.item_list_id)) payload.item_list_id = extra.item_list_id;
   if (catalogName(extra?.item_list_name) && safeItems.some(item => item.item_category === extra.item_list_name)) payload.item_list_name = extra.item_list_name;
-  metaEvent(event,safeItems,value);
+  metaEvent(event,safeItems,Number(payload.value));
   command('event', event, payload);
 }
 

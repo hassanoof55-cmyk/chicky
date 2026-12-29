@@ -29,7 +29,7 @@ export function metaCookies() {
       return {fbp,fbc:fbc && /^fb\.\d\.\d{13}\.[\w-]{1,500}$/.test(fbc)?fbc:null};
   } catch {}
 }
-const mapping:Record<string,string>={page_view:'PageView',view_item:'ViewContent',add_to_cart:'AddToCart',begin_checkout:'InitiateCheckout',add_payment_info:'AddPaymentInfo'};
+const mapping:Record<string,string>={order_submitted:'OrderSubmitted',page_view:'PageView',view_item:'ViewContent',add_to_cart:'AddToCart',begin_checkout:'InitiateCheckout',add_payment_info:'AddPaymentInfo'};
 export function metaEvent(event:string,items:readonly {item_id:string;price:number;quantity:number}[]=[],value=0) {
   const name=mapping[event];
   if(!name || !metaAllowed()) return;
@@ -52,6 +52,6 @@ export function metaEvent(event:string,items:readonly {item_id:string;price:numb
     const data=items.length?{currency:'EGP',value:Number(value.toFixed(2)),content_type:'product',
       content_ids:items.map(i=>i.item_id),num_items:items.reduce((s,i)=>s+i.quantity,0),
       contents:items.map(i=>({id:i.item_id,quantity:i.quantity,item_price:i.price}))}:{};
-    window.fbq?.('trackSingle',pixel,name,data,{eventID:crypto.randomUUID()});
+    window.fbq?.(event==='order_submitted'?'trackSingleCustom':'trackSingle',pixel,name,data,{eventID:crypto.randomUUID()});
   } catch { /* optional measurement */ }
 }

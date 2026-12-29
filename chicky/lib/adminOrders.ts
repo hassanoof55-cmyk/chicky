@@ -111,7 +111,7 @@ export async function exportOrdersCsv(client: any, range: OrderRange, signal?: A
     signal?.throwIfAborted();
     if (error || !Array.isArray(data) || data.length > 250) throw new Error('Export unavailable');
     for (const row of data) {
-      const status = row.status === 'pending' ? 'قيد التنفيذ' : row.status === 'completed' ? 'تم التوصيل' : 'ملغي';
+      const status = row.status === 'pending' ? 'بانتظار التأكيد' : row.status === 'completed' ? 'مؤكد' : 'ملغي';
       const items = Array.isArray(row.items) ? row.items.map((item: any) => `${item?.name ?? ''} (x${item?.quantity ?? ''})`).join(' | ') : '';
       lines.push([String(row.id).slice(-6), new Date(row.created_at).toLocaleString('ar-EG'), row.customer_name,
         row.phone, row.area || 'N/A', row.total_price, status, items].map(csvCell).join(','));

@@ -119,10 +119,17 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
   }, [isOpen, activeTab, ordersView, statsKey]);
   useEffect(() => () => exportController.current?.abort(), []);
 
-  const updateOrderStatus = async (id: string, status: StoredOrder['status']) => {
+  const updateOrderStatus = async (id: string, status: StoredOrder['status'], code?: string) => {
     setActionError('');
     try {
-      if (status === 'completed') {
+      if (status === 'completed' && code !== undefined) {
+        const {data,error}=await supabase.rpc('confirm_chicky_wa',{p_id:id,p_code:code});
+        if(error) throw error;
+        if(data!=='confirmed' && data!=='already'){
+          setActionError(data==='wrong'?'الكود غير صحيح. راجع رقم الطلب والكود في رسالة واتساب.':data==='wait'?'محاولات كثيرة. انتظر خمس دقائق.':'الطلب مغلق أو غير متاح.');
+          return;
+        }
+      } else if (status === 'completed') {
         const { data, error } = await supabase.rpc('complete_chicky_order', { p_id: id });
         if (error) throw error;
         if (data !== true) {
@@ -609,11 +616,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                 {/* Stats Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                    <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Order Value</span>
+                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Confirmed sales</span>
                       <h4 className="text-3xl font-black text-slate-900 leading-none">{stats.totalRevenue} <span className="text-sm">LE</span></h4>
                    </div>
                    <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Orders (excl. cancelled)</span>
+                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Confirmed orders</span>
                       <h4 className="text-3xl font-black text-slate-900 leading-none">{stats.totalOrders}</h4>
                    </div>
                    <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm">
@@ -663,7 +670,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                   <button type="button" aria-expanded={filtersExpanded} aria-controls="order-filters-form" className="admin-order-action admin-order-mobile-filters" onClick={() => setFiltersExpanded(value => !value)}><Search size={16} /> {filtersExpanded ? 'إخفاء البحث والفلاتر' : 'بحث وتصفية الطلبات'}</button>
                   <form id="order-filters-form" className={`admin-order-filters ${filtersExpanded ? '' : 'admin-order-filters--collapsed'}`} onSubmit={event => { event.preventDefault(); setOrdersPage(0); setOrderFilters({ ...filterDraft }); setOrdersRefresh(value => value + 1); }}>
                     <label className="admin-order-filter admin-order-filter--search">بحث برقم الطلب أو الموبايل أو الاسم<input type="search" maxLength={100} value={filterDraft.search} onChange={event => setFilterDraft({ ...filterDraft, search: event.target.value })} placeholder="ابحث في كل الطلبات…" /></label>
-                    <label className="admin-order-filter">الحالة<select value={filterDraft.status} onChange={event => setFilterDraft({ ...filterDraft, status: event.target.value as OrderFilters['status'] })}><option value="">كل الحالات</option><option value="pending">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="cancelled">ملغي</option></select></label>
+                    <label className="admin-order-filter">الحالة<select value={filterDraft.status} onChange={event => setFilterDraft({ ...filterDraft, status: event.target.value as OrderFilters['status'] })}><option value="">كل الحالات</option><option value="pending">بانتظار التأكيد</option><option value="completed">مكتمل</option><option value="cancelled">ملغي</option></select></label>
                     <label className="admin-order-filter">المنطقة<input list="order-area-options" maxLength={100} value={filterDraft.area} onChange={event => setFilterDraft({ ...filterDraft, area: event.target.value })} placeholder="كل المناطق" /><datalist id="order-area-options">{Array.from(new Set(config.areas.flatMap(area => [area.nameAr, area.nameEn]).filter(Boolean))).map(name => <option key={name} value={name} />)}</datalist></label>
                     <label className="admin-order-filter">من تاريخ<input type="date" value={filterDraft.from} max={filterDraft.until || undefined} onChange={event => setFilterDraft({ ...filterDraft, from: event.target.value })} /></label>
                     <label className="admin-order-filter">إلى تاريخ<input type="date" value={filterDraft.until} min={filterDraft.from || undefined} onChange={event => setFilterDraft({ ...filterDraft, until: event.target.value })} /></label>

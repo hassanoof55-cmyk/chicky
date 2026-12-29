@@ -41,6 +41,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   if (!isOpen) return null;
 
   const [step, setStep] = useState(1); // Step 1: Service Choice, Step 2: Details/Location, Step 3: Summary
+  const waCode = useRef('');
   const [orderId, setOrderId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
@@ -109,11 +110,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     instructions: isAr ? 'تفاصيل العنوان' : 'Delivery Instructions',
     addressPlaceholder: isAr ? 'مثال: رقم العمارة، الطابق، رقم الشقة، علامة مميزة...' : 'e.g. Building 12, Floor 3, Apt 15, Landmark...',
     placeOrder: isAr ? 'إتمام الطلب الآن' : 'PLACE MY ORDER',
-    successTitle: isAr ? 'يا سلاااام!' : 'YAHOO!',
-    successSub: isAr ? 'استلمنا طلبك وجاري التحضير' : 'Order received & cooking',
+    successTitle: isAr ? 'فاضل تأكيد واتساب' : 'Confirm on WhatsApp',
+    successSub: isAr ? 'طلبك محفوظ ولسه ما اتأكدش. ابعت الرسالة الجاهزة بالكود على واتساب. المطعم هيأكد طلبك بعد مراجعة الكود.' : 'Your order is pending. Send the prepared WhatsApp message with its code. The restaurant will confirm your order after checking the code.',
     orderRef: isAr ? 'رقم الطلب' : 'Order Reference',
-    trackFood: isAr ? 'تأكيد وتتبع الطلب' : 'Confirmation & Tracking',
-    sendOrder: isAr ? 'إرسال الطلب للمطعم' : 'Send Order to Restaurant',
+    trackFood: isAr ? 'لو واتساب ما فتحش، اضغط هنا' : 'If WhatsApp did not open, use the button below',
+    sendOrder: isAr ? 'فتح رسالة التأكيد على واتساب' : 'Open WhatsApp confirmation message',
     trackWa: isAr ? 'تتبع عبر واتساب' : 'Track on WhatsApp',
     backMenu: isAr ? 'العودة للقائمة' : 'BACK TO MENU',
     outOfRange: isAr ? 'المنطقة خارج التغطية' : 'ZONE NOT COVERED',
@@ -411,7 +412,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         items: orderItems(cartItems || [], lang),
         total_price: finalTotal,
         status: 'pending'
-      }, appliedPromo?.code || null);
+      }, appliedPromo?.code || null, sessionStorage, code => { waCode.current = code; });
       setOrderId(newOrderId);
       const ids = metaCookies();
       if (analytics && ids && getAnalyticsConsent()==='accepted') {
@@ -442,13 +443,14 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       discount: discountAmount
     });
 
-    // 2. Automatically trigger WhatsApp message
-    sendOrderToRestaurant(newOrderId);
-
-    // 3. Move to Success Screen
+    // A saved request is not a confirmed sale.
+    try {
+      trackCommerce('order_submitted', cartItems.map(i => analyticsItem(i, i.quantity, i.selectedSize, i.price)), {value:finalTotal});
+    } catch { /* tracking never blocks the WhatsApp step */ }
     setStep(4);
     setSubmitting(false);
     submissionPending.current = false;
+    sendOrderToRestaurant(newOrderId);
   };
 
   const formatWhatsAppNumber = (num: string) => {
@@ -465,6 +467,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     let msg = `*NEW ORDER FROM CHICKY WEB*\n`;
     msg += `--------------------------\n`;
     msg += `*Order ID:* ${currentOrderId}\n`;
+    msg += `*كود تأكيد الطلب / Confirmation code:* ${waCode.current}\n`;
     msg += `*Customer:* ${details.name}\n`;
     msg += `*Phone:* ${details.phone}${details.phone2 ? ` / ${details.phone2}` : ''}\n`;
     msg += `*Payment:* ${paymentMethod === 'cash' ? 'CASH' : paymentMethod === 'instapay' ? 'InstaPay 💳' : paymentMethod === 'wallet' ? 'Smart Wallet 📱' : 'NOT SELECTED'}\n`;
@@ -497,15 +500,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     if (details.serviceType === 'delivery') msg += `*${isAr ? 'توصيل' : 'Delivery'}:* ${currentFee} ${isAr ? 'ج.م' : 'LE'}\n`;
     msg += `\n*${isAr ? 'الإجمالي النهائي' : 'GRAND TOTAL'}: ${finalTotal} ${isAr ? 'ج.م' : 'LE'}* 💰\n`;
 
-    window.open(`https://wa.me/${targetNumber}?text=${encodeURIComponent(msg)}`, '_blank');
-  };
-
-  const trackOrderOnWhatsApp = () => {
-    const targetNumber = formatWhatsAppNumber(config.header.phone);
-    const msg = isAr
-      ? `أهلاً تشيكي! أريد تتبع طلبي رقم: ${orderId}`
-      : `Hi Chicky! I want to track my order: ${orderId}`;
-    window.open(`https://wa.me/${targetNumber}?text=${encodeURIComponent(msg)}`, '_blank');
+    window.open(`https://wa.me/${targetNumber}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleFinish = () => {
@@ -883,6 +878,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </div>
             </div>
 
+            <p className="text-center font-bold text-sm text-slate-700">{isAr ? 'بعد إتمام الطلب، ابعت رسالة واتساب بالكود لتأكيده.' : 'After placing your order, send the WhatsApp message with its code to confirm.'}</p>
             {submissionError && <p role="alert" className="text-red-600 font-bold text-center">{submissionError}</p>}
             <button
               onClick={handleFinalConfirm}
@@ -896,32 +892,29 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         );
       case 4:
         return (
-          <div className="text-center py-20 space-y-10 animate-scale-up">
-            <div className="w-40 h-40 bg-green-100 text-green-600 rounded-[4rem] flex items-center justify-center mx-auto shadow-2xl relative animate-bounce">
-              <CheckCircle size={80} strokeWidth={3} />
+          <div className="text-center py-6 space-y-5 animate-scale-up">
+            <div className="w-24 h-24 bg-green-100 text-green-600 rounded-[4rem] flex items-center justify-center mx-auto shadow-2xl relative animate-bounce">
+              <MessageSquare size={80} strokeWidth={3} />
               <div className="absolute -top-4 -right-4 bg-slate-900 text-white p-4 rounded-[2rem] shadow-xl border-4 border-white rotate-12">
                 <Sparkles size={24} className="text-yellow-400" />
               </div>
             </div>
 
             <div className="space-y-4">
-              <h2 className="text-5xl font-black brand-font text-slate-900 uppercase tracking-tighter">{t.successTitle}</h2>
-              <p className="text-slate-400 font-bold uppercase text-[10px] tracking-[0.4em]">{t.successSub}</p>
+              <h2 className="text-3xl font-black text-slate-900">{t.successTitle}</h2>
+              <p className="text-slate-700 font-bold text-base leading-7">{t.successSub}</p>
             </div>
 
             <div className="bg-slate-50 p-8 rounded-[3rem] border-4 border-white shadow-inner max-w-xs mx-auto">
               <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest mb-2 block">{t.orderRef}</span>
-              <h4 className="text-3xl font-black text-slate-950 uppercase tracking-widest">{orderId}</h4>
+              <h4 className="text-sm break-all font-bold text-slate-950" dir="ltr">{orderId}</h4>
             </div>
 
             <div className="bg-slate-50/50 p-6 rounded-[3rem] border-2 border-slate-100 space-y-4">
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.3em]">{t.trackFood}</p>
+              <p className="text-sm font-bold text-slate-700">{t.trackFood}</p>
               <div className="flex flex-col gap-3">
-                <button onClick={() => sendOrderToRestaurant()} className="w-full bg-slate-950 text-white font-black py-5 rounded-[1.5rem] flex items-center justify-center gap-4 uppercase tracking-widest text-[10px] hover:bg-red-600 transition-all shadow-xl">
+                <button onClick={() => sendOrderToRestaurant()} className="w-full bg-green-700 text-white font-black py-5 rounded-[1.5rem] flex items-center justify-center gap-4 text-base hover:bg-red-600 transition-all shadow-xl">
                   <Send size={16} /> {t.sendOrder}
-                </button>
-                <button onClick={trackOrderOnWhatsApp} className="w-full bg-green-500 text-white font-black py-5 rounded-[1.5rem] flex items-center justify-center gap-4 uppercase tracking-widest text-[10px] hover:bg-green-600 transition-all shadow-xl">
-                  <MessageSquare size={16} /> {t.trackWa}
                 </button>
               </div>
             </div>
@@ -937,21 +930,21 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-2xl" onClick={onClose} />
+      <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-2xl" onClick={submitting || step===4 ? undefined : onClose} />
 
       <div className="relative bg-white w-full max-w-xl rounded-[4rem] shadow-2xl overflow-hidden animate-scale-up border-[8px] border-white flex flex-col max-h-[92vh]">
 
         {/* Header with Navigation */}
         <div className="px-10 py-8 border-b-2 border-slate-50 flex justify-between items-center bg-white sticky top-0 z-10">
           <div className="flex items-center gap-6">
-            {step > 1 && step < 4 && (
+            {step > 1 && step < 4 && !submitting && (
               <button onClick={() => setStep(step - 1)} className="p-3 bg-slate-50 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-2xl transition-all">
                 <ChevronLeft size={24} className={isAr ? 'rotate-180' : ''} />
               </button>
             )}
             <div>
               <h2 className={`text-2xl md:text-3xl font-black ${isAr ? 'font-arabic' : 'brand-font'} text-slate-900 uppercase`}>
-                {step === 1 ? (isAr ? 'بدء الطلب' : 'START ORDER') : t.title}
+                {step === 4 ? (isAr ? 'بانتظار التأكيد' : 'Awaiting confirmation') : step === 1 ? (isAr ? 'بدء الطلب' : 'START ORDER') : t.title}
               </h2>
               <div className="flex gap-2 mt-2">
                 {[1, 2, 3].map(s => (
@@ -960,7 +953,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </div>
             </div>
           </div>
-          <button onClick={onClose} className="p-3 hover:bg-slate-100 rounded-full transition-colors text-slate-300">
+          <button disabled={submitting} onClick={step===4 ? handleFinish : onClose} className="p-3 hover:bg-slate-100 rounded-full transition-colors text-slate-300">
             <X size={32} />
           </button>
         </div>

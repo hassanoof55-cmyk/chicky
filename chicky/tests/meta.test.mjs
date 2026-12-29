@@ -29,8 +29,9 @@ test('opt in only, one script, expected funnel, revoke',()=>{
  globalThis.document={createElement:()=>({}),head:{appendChild:s=>scripts.push(s)}};
  metaEvent('page_view');assert.equal(scripts.length,0);
  allowMeta(true);
- for(const name of ['page_view','view_item','add_to_cart','begin_checkout','add_payment_info','purchase'])metaEvent(name);
+ for(const name of ['page_view','view_item','add_to_cart','begin_checkout','add_payment_info','order_submitted','purchase'])metaEvent(name);
  assert.equal(scripts.length,1);
+ assert.deepEqual(window.fbq.queue.filter(x=>x[0]==='trackSingleCustom').map(x=>x[2]),['OrderSubmitted']);
  assert.deepEqual(window.fbq.queue.filter(x=>x[0]==='trackSingle').map(x=>x[2]),['PageView','ViewContent','AddToCart','InitiateCheckout','AddPaymentInfo']);
  allowMeta(false);stopMeta();metaEvent('page_view');assert.equal(window.fbq.queue.at(-1)[1],'revoke');
 });
