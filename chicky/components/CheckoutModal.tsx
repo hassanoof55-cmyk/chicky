@@ -5,6 +5,7 @@ import { OrderDetails, LocationData, Area, CartItem, Language, ServiceType, Prom
 import { supabase } from '../lib/supabase';
 import { persistOrder, orderSubmissionErrorMessage } from '../lib/orderSubmission';
 import { orderItems } from '../lib/orderDetails';
+import { metaCookies } from '../lib/meta';
 import { trackCommerce, analyticsItem, getAnalyticsContext, getAnalyticsConsent } from '../lib/analytics';
 import { rememberAnalyticsReceipt, revokeAnalyticsReceipts } from '../lib/orderAnalytics';
 
@@ -412,6 +413,14 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         status: 'pending'
       }, appliedPromo?.code || null);
       setOrderId(newOrderId);
+      const ids = metaCookies();
+      if (analytics && ids && getAnalyticsConsent()==='accepted') {
+        void (async () => {
+          try {
+            await supabase.rpc('attach_chicky_meta',{p_token:analytics.revoke_token,p_fbp:ids.fbp,p_fbc:ids.fbc,p_ua:navigator.userAgent.slice(0,512)});
+          } catch { /* tracking must not block checkout */ }
+        })();
+      }
       if (getAnalyticsConsent() !== 'accepted') {
         if (analytics) void supabase.rpc('revoke_chicky_analytics', { p_token: analytics.revoke_token }).then(() => {}, () => {});
         void revokeAnalyticsReceipts(supabase);

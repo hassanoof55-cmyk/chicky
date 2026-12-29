@@ -1,3 +1,4 @@
+import {startMeta} from './meta.mjs';
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -61,6 +62,7 @@ export function createHandler({loadCatalog=createCatalogLoader(),dist=resolve(fi
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   http.createServer(createHandler()).listen(Number(process.env.PORT)||3000,'0.0.0.0');
+  startMeta();
   startConversionWorker({
     supabaseUrl:process.env.VITE_SUPABASE_URL,
     publicKey:process.env.VITE_SUPABASE_ANON_KEY,

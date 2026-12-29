@@ -1,11 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import type { Language } from '../types';
-import { ANALYTICS_CONSENT_EVENT, getAnalyticsConsent, setAnalyticsConsent } from '../lib/analytics';
+import { allowMeta, ANALYTICS_CONSENT_EVENT, getAnalyticsConsent, setAnalyticsConsent } from '../lib/analytics';
 import type { AnalyticsConsent as Consent } from '../lib/analytics';
 
 /** Optional measurement starts only after an explicit acceptance. */
 export default function AnalyticsConsent(_props: { lang: Language }) {
   const [consent, setConsent] = useState(getAnalyticsConsent);
+  const [marketing,setMarketing]=useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const settings = useRef<HTMLButtonElement>(null);
@@ -31,6 +32,8 @@ export default function AnalyticsConsent(_props: { lang: Language }) {
   }, [open]);
 
   const choose = (value: Consent) => {
+    allowMeta(value==='accepted' && marketing);
+    setMarketing(false);
     setAnalyticsConsent(value);
     setConsent(value);
     setExpanded(false);
@@ -58,6 +61,10 @@ export default function AnalyticsConsent(_props: { lang: Language }) {
             We use essential storage to keep your cart working. With your permission, optional cookies help us understand how our website is used. Read our{' '}
             <a href="/privacy">Privacy Policy</a>.
           </p>
+          <label style={{display:'block',marginTop:14,fontSize:14,lineHeight:1.6,cursor:'pointer'}} dir={_props.lang==='ar'?'rtl':'ltr'} lang={_props.lang}>
+            <input type="checkbox" checked={marketing} onChange={e=>setMarketing(e.target.checked)} />{' '}
+            {_props.lang==='ar'?'اختياري: أوافق على ملفات الارتباط ومشاركة نشاط التسوق والطلبات المكتملة مع Meta لقياس الإعلانات.':'Optional: allow Meta cookies and share shopping activity and completed purchases with Meta for ad measurement.'}
+          </label>
           <button type="button" autoFocus onClick={() => choose('accepted')} className="privacy-dialog__accept">
             Accept &amp; Continue
           </button>

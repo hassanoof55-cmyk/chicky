@@ -1,3 +1,5 @@
+import {metaEvent,stopMeta,allowMeta} from './meta.ts';
+export {allowMeta} from './meta.ts';
 import type { Product, ProductSize } from '../types';
 
 export type AnalyticsConsent = 'unknown' | 'accepted' | 'rejected';
@@ -102,6 +104,7 @@ export function trackPageView(pathname?: string): void {
   const path = publicCatalogPath(current) ?? '/';
   const parameters = pageParameters(path);
   if (lastPageViewLocation === parameters.page_location) return;
+  metaEvent('page_view');
   command('event', 'page_view', parameters);
   lastPageViewLocation = parameters.page_location;
 }
@@ -137,6 +140,7 @@ function clearAnalyticsCookies() {
 }
 
 function stopAnalytics() {
+  stopMeta();
   revision++;
   disableFlag(true);
   for (const cancel of pendingContexts) cancel();
@@ -190,6 +194,7 @@ function watchConsent() {
 
 export function setAnalyticsConsent(value: AnalyticsConsent): void {
   if (!browser() || !['accepted', 'rejected', 'unknown'].includes(value)) return;
+  if(value !== 'accepted') allowMeta(false);
   consent = value;
   readConsent = true;
   try { window.localStorage.setItem(CONSENT_KEY, consent); } catch { /* Keep the choice for this tab. */ }
@@ -257,6 +262,7 @@ export function trackCommerce(event: CommerceEvent, items: readonly (AnalyticsIt
   // the exact catalog category on these items, never arbitrary list labels.
   if (identifier(extra?.item_list_id) && safeItems.some(item => item.item_category === extra.item_list_id)) payload.item_list_id = extra.item_list_id;
   if (catalogName(extra?.item_list_name) && safeItems.some(item => item.item_category === extra.item_list_name)) payload.item_list_name = extra.item_list_name;
+  metaEvent(event,safeItems,value);
   command('event', event, payload);
 }
 
