@@ -122,11 +122,25 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
   const updateOrderStatus = async (id: string, status: StoredOrder['status']) => {
     setActionError('');
     try {
-      const { error } = await supabase.from('orders').update({ status }).eq('id', id);
-      if (error) throw error;
+      if (status === 'completed') {
+        const { data, error } = await supabase.rpc('complete_chicky_order', { p_id: id });
+        if (error) throw error;
+        if (data !== true) {
+          setActionError('لم يكتمل الطلب. حدّث القائمة وتحقق من حالته.');
+          setOrdersRefresh(value => value + 1);
+          return;
+        }
+      } else {
+        const { error } = await supabase.from('orders').update({ status }).eq('id', id);
+        if (error) throw error;
+      }
       setOrdersRefresh(value => value + 1);
       setOrders(previous => previous.map(order => order.id === id ? { ...order, status } : order));
-    } catch { setActionError('تعذر تغيير حالة الطلب. حاول مرة أخرى.'); }
+    } catch (err: any) {
+      const code = /^[A-Z0-9]{5,10}$/.test(err?.code) ? err.code : '';
+      const reason = /^(permission denied for (table|function|schema) [a-z_]+|Administrator access required)$/.test(err?.message) ? err.message : '';
+      setActionError(['تعذر تغيير حالة الطلب. حاول مرة أخرى.', code, reason].filter(Boolean).join(' '));
+    }
   };
 
 
