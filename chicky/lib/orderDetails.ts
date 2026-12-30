@@ -15,7 +15,6 @@ export function orderItems(items: CartItem[], language: Language) {
 // Keep older order labels readable without changing historical records.
 export function mapStoredOrder(row: any): StoredOrder {
   return {
-    waRequired: row.order_details?.wa_required === true,
     id: row.id, customerName: row.customer_name, phone: row.phone,
     address: row.address, area: row.area, location: row.location,
     items: (row.items || []).map((item: any) => ({

@@ -3,10 +3,8 @@ import { Copy, Phone, Printer, MapPin, ChevronDown } from 'lucide-react';
 import type { StoredOrder } from '../types';
 import { shortOrderId, orderPhones, orderAddress, orderPayment, orderMoney, orderTimestamp, orderStatus, orderService, printOrderReceipt } from '../lib/orderPresentation';
 
-export default function AdminOrderCard({ order, onStatus }: { key?: string; order: StoredOrder; onStatus: (id: string, status: StoredOrder['status'], code?: string) => Promise<void> }) {
+export default function AdminOrderCard({ order, onStatus }: { key?: string; order: StoredOrder; onStatus: (id: string, status: StoredOrder['status']) => Promise<void> }) {
   const [message, setMessage] = useState('');
-  const [pin,setPin] = useState('');
-  const [legacyChecked,setLegacyChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const money = orderMoney(order);
   const phones = orderPhones(order.phone || '');
@@ -16,14 +14,14 @@ export default function AdminOrderCard({ order, onStatus }: { key?: string; orde
   };
   const update = async (status: StoredOrder['status']) => {
     setBusy(true);
-    try { await onStatus(order.id, status, order.waRequired && status==='completed' ? pin : undefined); } finally { setBusy(false); }
+    try { await onStatus(order.id, status); } finally { setBusy(false); }
   };
   return <article className="admin-order-card" dir="rtl" aria-label={`طلب ${shortOrderId(order.id)}`}>
     <div className="admin-order-card__header">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="font-bold text-lg text-slate-900 break-words">{order.customerName}</h4>
-          <span className={`admin-order-status admin-order-status--${order.status}`}>{order.status==='pending' && order.waRequired ? 'بانتظار واتساب' : orderStatus(order.status)}</span>
+          <span className={`admin-order-status admin-order-status--${order.status}`}>{order.status === 'pending' ? 'بانتظار التأكيد' : orderStatus(order.status)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3 mt-2 text-sm text-slate-600">
           <button type="button" onClick={() => void copy(order.id)} title={`نسخ الرقم الكامل: ${order.id}`} className="inline-flex items-center gap-2 font-bold text-red-700" aria-label={`نسخ رقم الطلب ${shortOrderId(order.id)}`}><bdi>{shortOrderId(order.id)}</bdi><Copy size={14} /></button>
@@ -75,15 +73,7 @@ export default function AdminOrderCard({ order, onStatus }: { key?: string; orde
       </div>
       <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-slate-100">
         <button className="admin-order-action" onClick={() => printOrderReceipt(order, () => setMessage('تعذرت الطباعة؛ حاول مرة أخرى.'))}><Printer size={16} /> طباعة بون</button>
-        {order.status==='pending' && <>
-          {order.waRequired ? <label className="flex flex-col gap-2 text-sm font-bold">
-            كود التأكيد من رسالة العميل على واتساب
-            <input dir="ltr" inputMode="numeric" autoComplete="off" placeholder="00000000" value={pin} disabled={busy}
-              className="border-2 rounded-xl p-3 text-lg tracking-widest w-52"
-              onChange={e=>setPin(e.target.value.replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/\D/g,'').slice(0,8))}/>
-          </label> : <label className="text-sm font-bold"><input type="checkbox" checked={legacyChecked} onChange={e=>setLegacyChecked(e.target.checked)}/> طلب قديم بدون كود، راجعت رسالة العميل على واتساب</label>}
-          <button disabled={busy || (order.waRequired ? pin.length!==8 : !legacyChecked)} className="admin-order-action admin-order-action--complete disabled:opacity-40" onClick={() => void update('completed')}>{busy ? 'جاري التحقق…' : 'تأكيد البيع'}</button>
-        </>}
+        {order.status === 'pending' && <button disabled={busy} className="admin-order-action admin-order-action--complete disabled:opacity-40" onClick={() => void update('completed')}>{busy ? 'جارٍ الحفظ…' : 'تأكيد البيع'}</button>}
         <button disabled={busy} className="admin-order-action text-red-700" onClick={() => void update('cancelled')}>إلغاء الطلب</button>
       </div>
     </details>

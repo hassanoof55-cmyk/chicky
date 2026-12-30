@@ -121,17 +121,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
   }, [isOpen, activeTab, ordersView, statsKey]);
   useEffect(() => () => exportController.current?.abort(), []);
 
-  const updateOrderStatus = async (id: string, status: StoredOrder['status'], code?: string) => {
+  const updateOrderStatus = async (id: string, status: StoredOrder['status']) => {
     setActionError('');
     try {
-      if (status === 'completed' && code !== undefined) {
-        const {data,error}=await supabase.rpc('confirm_chicky_wa',{p_id:id,p_code:code});
-        if(error) throw error;
-        if(data!=='confirmed' && data!=='already'){
-          setActionError(data==='wrong'?'الكود غير صحيح. راجع رقم الطلب والكود في رسالة واتساب.':data==='wait'?'محاولات كثيرة. انتظر خمس دقائق.':'الطلب مغلق أو غير متاح.');
-          return;
-        }
-      } else if (status === 'completed') {
+      if (status === 'completed') {
         const { data, error } = await supabase.rpc('complete_chicky_order', { p_id: id });
         if (error) throw error;
         if (data !== true) {

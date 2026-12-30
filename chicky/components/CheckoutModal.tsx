@@ -41,7 +41,6 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   if (!isOpen) return null;
 
   const [step, setStep] = useState(1); // Step 1: Service Choice, Step 2: Details/Location, Step 3: Summary
-  const waCode = useRef('');
   const [orderId, setOrderId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
@@ -111,7 +110,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     addressPlaceholder: isAr ? 'مثال: رقم العمارة، الطابق، رقم الشقة، علامة مميزة...' : 'e.g. Building 12, Floor 3, Apt 15, Landmark...',
     placeOrder: isAr ? 'إتمام الطلب الآن' : 'PLACE MY ORDER',
     successTitle: isAr ? 'فاضل تأكيد واتساب' : 'Confirm on WhatsApp',
-    successSub: isAr ? 'طلبك محفوظ ولسه ما اتأكدش. ابعت الرسالة الجاهزة بالكود على واتساب. المطعم هيأكد طلبك بعد مراجعة الكود.' : 'Your order is pending. Send the prepared WhatsApp message with its code. The restaurant will confirm your order after checking the code.',
+    successSub: isAr ? 'طلبك محفوظ وبانتظار تأكيد المطعم. ابعت الرسالة الجاهزة على واتساب.' : 'Send the prepared WhatsApp message. Your order is waiting for restaurant confirmation.',
     orderRef: isAr ? 'رقم الطلب' : 'Order Reference',
     trackFood: isAr ? 'لو واتساب ما فتحش، اضغط هنا' : 'If WhatsApp did not open, use the button below',
     sendOrder: isAr ? 'فتح رسالة التأكيد على واتساب' : 'Open WhatsApp confirmation message',
@@ -412,7 +411,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         items: orderItems(cartItems || [], lang),
         total_price: finalTotal,
         status: 'pending'
-      }, appliedPromo?.code || null, sessionStorage, code => { waCode.current = code; });
+      }, appliedPromo?.code || null);
       setOrderId(newOrderId);
       const ids = metaCookies();
       if (analytics && ids && getAnalyticsConsent()==='accepted') {
@@ -467,7 +466,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     let msg = `*NEW ORDER FROM CHICKY WEB*\n`;
     msg += `--------------------------\n`;
     msg += `*Order ID:* ${currentOrderId}\n`;
-    msg += `*كود تأكيد الطلب / Confirmation code:* ${waCode.current}\n`;
+
     msg += `*Customer:* ${details.name}\n`;
     msg += `*Phone:* ${details.phone}${details.phone2 ? ` / ${details.phone2}` : ''}\n`;
     msg += `*Payment:* ${paymentMethod === 'cash' ? 'CASH' : paymentMethod === 'instapay' ? 'InstaPay 💳' : paymentMethod === 'wallet' ? 'Smart Wallet 📱' : 'NOT SELECTED'}\n`;
@@ -878,7 +877,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </div>
             </div>
 
-            <p className="text-center font-bold text-sm text-slate-700">{isAr ? 'بعد إتمام الطلب، ابعت رسالة واتساب بالكود لتأكيده.' : 'After placing your order, send the WhatsApp message with its code to confirm.'}</p>
+            <p className="text-center font-bold text-sm text-slate-700">{isAr ? 'بعد إتمام الطلب، ابعت رسالة واتساب للمطعم.' : 'After placing your order, send the WhatsApp message to the restaurant.'}</p>
             {submissionError && <p role="alert" className="text-red-600 font-bold text-center">{submissionError}</p>}
             <button
               onClick={handleFinalConfirm}

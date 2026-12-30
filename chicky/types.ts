@@ -152,7 +152,6 @@ export interface SiteConfig {
 }
 
 export interface StoredOrder {
-  waRequired?: boolean;
   id: string;
   customerName: string;
   phone: string;
