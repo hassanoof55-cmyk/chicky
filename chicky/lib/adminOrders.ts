@@ -2,6 +2,13 @@ import { mapStoredOrder } from './orderDetails.ts';
 import type { StoredOrder } from '../types';
 
 export interface AdminOrderStats {
+  allCount?: number;
+  allValue?: number;
+  pendingCount?: number;
+  pendingValue?: number;
+  cancelledCount?: number;
+  cancelledValue?: number;
+  products?: [string, number][];
   totalOrders: number;
   totalRevenue: number;
   areaStats: Record<string, { count: number; revenue: number }>;

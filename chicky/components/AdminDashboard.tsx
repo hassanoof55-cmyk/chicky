@@ -545,7 +545,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                 <div className="flex flex-wrap gap-5 items-center justify-between bg-white p-5 md:p-8 rounded-3xl border border-slate-100 shadow-sm">
                   <div>
                     <h3 className="text-3xl font-black brand-font uppercase text-slate-900">Order Analytics</h3>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Viewing {filterType === 'day' ? 'Daily' : filterType === 'month' ? 'Monthly' : 'Yearly'} statistics · UTC calendar · excludes cancelled orders</p>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">حسب تاريخ إنشاء الطلب بتوقيت UTC · المبيعات تشمل المؤكد فقط</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-4">
                     <div className="flex bg-slate-100 p-1.5 rounded-xl">
@@ -608,44 +608,35 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                   {statsError || 'جاري تحميل إحصائيات كل طلبات الفترة…'}
                   {statsError && <button className="mr-4 underline" onClick={() => setOrdersRefresh(value => value + 1)}>إعادة المحاولة</button>}
                 </div> : <>
-                {/* Stats Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                   <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Confirmed sales</span>
-                      <h4 className="text-3xl font-black text-slate-900 leading-none">{stats.totalRevenue} <span className="text-sm">LE</span></h4>
-                   </div>
-                   <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Confirmed orders</span>
-                      <h4 className="text-3xl font-black text-slate-900 leading-none">{stats.totalOrders}</h4>
-                   </div>
-                   <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Top Area</span>
-                      <h4 className="text-xl font-black text-red-600 leading-tight truncate">{stats.topArea ? stats.topArea[0] : 'N/A'}</h4>
-                      <p className="text-[9px] font-bold text-slate-400 mt-1 uppercase">{stats.topArea ? stats.topArea[1].count : 0} Orders</p>
-                   </div>
-                   <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Best Seller</span>
-                      <h4 className="text-xl font-black text-slate-900 leading-tight truncate">{stats.topItem ? stats.topItem[0] : 'N/A'}</h4>
-                      <p className="text-[9px] font-bold text-slate-400 mt-1 uppercase">{stats.topItem ? stats.topItem[1] : 0} Sold</p>
-                   </div>
-                </div>
-
+                <ReportSummary stats={stats} />
+                <p className="text-sm text-slate-600">ترتيب المنتجات والمناطق حسب الطلبات المؤكدة والمعلّقة فقط. المبالغ حسب المنطقة للمبيعات المؤكدة فقط.</p>
+                <section className="rounded-3xl bg-white border border-slate-100 p-6">
+                  <h4 className="text-lg font-black mb-4">المنتجات الأكثر طلبًا حسب الكمية</h4>
+                  {!stats.products?.length && <p>لا توجد منتجات في الفترة المحددة.</p>}
+                  {stats.products?.map(([name, qty], index) => (
+                    <div key={name} className="flex items-center justify-between gap-3 py-3 border-t border-slate-100">
+                      <span className="font-bold">{index + 1}. {name}</span>
+                      <b className="text-red-700 whitespace-nowrap">{qty} قطعة</b>
+                    </div>
+                  ))}
+                </section>
                 {/* Area Breakdown Table */}
                 <div className="bg-white p-10 rounded-[3.5rem] border border-slate-100 shadow-sm">
                    <h4 className="text-xl font-black brand-font uppercase text-slate-900 mb-8 flex items-center gap-4">
-                     <MapIcon size={20} className="text-red-600" /> Orders per Area Breakdown
+                     <MapIcon size={20} className="text-red-600" /> المناطق الأكثر طلبًا
                    </h4>
                    <div className="space-y-4">
-                      {Object.entries(stats.areaStats || {})?.map(([area, data]) => (
+                      {!Object.keys(stats.areaStats).length && <p>لا توجد طلبات غير ملغاة.</p>}
+                      {Object.entries(stats.areaStats || {}).sort((a,b) => b[1].count - a[1].count).map(([area, data]) => (
                         <div key={area} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl hover:bg-slate-100 transition-all">
                            <span className="font-black text-slate-900 text-sm uppercase">{area}</span>
                            <div className="flex items-center gap-8">
                               <div className="text-right">
-                                 <span className="text-[9px] font-black text-slate-400 uppercase block leading-none">Count</span>
+                                 <span className="text-[9px] font-black text-slate-400 uppercase block leading-none">الطلبات</span>
                                  <span className="text-sm font-black text-slate-900">{data.count}</span>
                               </div>
                               <div className="text-right min-w-[80px]">
-                                 <span className="text-[9px] font-black text-slate-400 uppercase block leading-none">Revenue</span>
+                                 <span className="text-[9px] font-black text-slate-400 uppercase block leading-none">المبيعات المؤكدة</span>
                                  <span className="text-sm font-black text-red-600">{data.revenue} LE</span>
                               </div>
                            </div>
@@ -1548,30 +1539,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                 <p className="text-xs text-slate-500 font-medium italic">This report provides a detailed breakdown of sales and customer activity.</p>
              </div>
 
-             {/* Key Metrics Grid */}
-             <div className="grid grid-cols-4 gap-4 mb-8">
-                <div className="border border-slate-200 p-4 rounded-xl bg-white">
-                   <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Revenue</span>
-                   <span className="text-2xl font-black text-slate-900">{stats.totalRevenue} <small className="text-[10px]">LE</small></span>
-                </div>
-                <div className="border border-slate-200 p-4 rounded-xl bg-white">
-                   <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Orders</span>
-                   <span className="text-2xl font-black text-slate-900">{stats.totalOrders}</span>
-                </div>
-                <div className="border border-slate-200 p-4 rounded-xl bg-white">
-                   <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Top Area</span>
-                   <span className="text-lg font-black text-red-600 truncate block">{stats.topArea ? stats.topArea[0] : 'N/A'}</span>
-                </div>
-                <div className="border border-slate-200 p-4 rounded-xl bg-white">
-                   <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Best Seller</span>
-                   <span className="text-lg font-black text-slate-900 truncate block">{stats.topItem ? stats.topItem[0] : 'N/A'}</span>
-                </div>
-             </div>
-
+             <ReportSummary stats={stats} />
              {/* Detailed Analytics */}
              <div className="space-y-8">
                 <section>
-                   <h3 className="text-sm font-black uppercase bg-slate-900 text-white px-4 py-2 rounded-lg mb-4">Area Revenue Distribution</h3>
+                   <h3 className="text-sm font-black uppercase bg-slate-900 text-white px-4 py-2 rounded-lg mb-4">Area demand and confirmed revenue</h3>
                    <table className="w-full text-left border-collapse">
                       <thead>
                          <tr className="border-b-2 border-slate-200">
@@ -1581,7 +1553,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                          </tr>
                       </thead>
                       <tbody>
-                         {Object.entries(stats.areaStats || {})?.map(([area, data]) => (
+                         {Object.entries(stats.areaStats || {}).sort((a,b) => b[1].count - a[1].count).map(([area, data]) => (
                             <tr key={area} className="border-b border-slate-100">
                                <td className="py-3 text-xs font-bold uppercase">{area}</td>
                                <td className="py-3 text-xs font-medium text-center">{data.count}</td>
@@ -1598,11 +1570,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                       <thead>
                          <tr className="border-b-2 border-slate-200">
                             <th className="py-2 text-[10px] font-black uppercase">Product Name</th>
-                            <th className="py-2 text-[10px] font-black uppercase text-right">Items Sold</th>
+                            <th className="py-2 text-[10px] font-black uppercase text-right">Units requested</th>
                          </tr>
                       </thead>
                       <tbody>
-                         {Object.entries(stats.topItem ? { [stats.topItem[0]]: stats.topItem[1] } : {})?.map(([name, qty]) => (
+                         {stats.products?.map(([name, qty]) => (
                             <tr key={name} className="border-b border-slate-50">
                                <td className="py-3 text-xs font-bold uppercase">{name}</td>
                                <td className="py-3 text-xs font-black text-right">{qty} Units</td>
@@ -1628,3 +1600,29 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
 };
 
 export default AdminDashboard;
+
+
+function ReportSummary({ stats }: { stats: AdminOrderStats }) {
+  const total = stats.allCount;
+  const money = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج.م';
+  const cards = [
+    ['إجمالي الطلبات', total, stats.allValue],
+    ['المبيعات المؤكدة', stats.totalOrders, stats.totalRevenue],
+    ['الطلبات المعلّقة', stats.pendingCount, stats.pendingValue],
+    ['الطلبات الملغاة', stats.cancelledCount, stats.cancelledValue],
+  ] as const;
+  return <section dir="rtl" aria-label="ملخص الطلبات" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+    {cards.map(([title, count, value]) => (
+      <div key={title} className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm">
+        <h4 className="font-bold text-sm text-slate-600">{title}</h4>
+        <p className="font-black text-2xl my-2">{count ?? '—'} <small className="text-sm">طلب</small></p>
+        <p className="font-bold text-slate-700">{value == null ? '—' : money(value)}</p>
+      </div>
+    ))}
+    <div className="bg-slate-900 rounded-3xl p-5 text-white">
+      <h4 className="font-bold text-sm">نسبة التحويل لبيع مؤكد</h4>
+      <p className="font-black text-2xl my-2" dir="ltr">{total ? (100 * stats.totalOrders / total).toFixed(1) + '%' : '—'}</p>
+      <p className="text-xs">المؤكد ÷ كل الطلبات بما فيها الملغاة</p>
+    </div>
+  </section>;
+}
