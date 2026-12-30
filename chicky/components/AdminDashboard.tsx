@@ -1,4 +1,4 @@
-import { createAdminConfigSaver, ConfigSaveStatus, upsertConfigEntry } from '../lib/adminConfig';
+import { createAdminConfigSaver, ConfigSaveStatus, upsertConfigEntry, parseDeliveryFee } from '../lib/adminConfig';
 import { disposeLeafletMap } from '../lib/leafletCleanup';
 import { fetchOrdersPage, fetchOrderStats, exportOrdersCsv, orderDateRange, ORDER_PAGE_SIZE, EMPTY_ORDER_STATS, EMPTY_ORDER_FILTERS, type OrderFilters, type AdminOrderStats } from '../lib/adminOrders';
 import AdminOrderCard from './AdminOrderCard';
@@ -42,6 +42,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
   const configSaveStatusRef = useRef<ConfigSaveStatus | 'dirty' | null>(null);
   const [actionError, setActionError] = useState('');
   const [configBusy, setConfigBusy] = useState(false);
+  const [feeEdit, setFeeEdit] = useState<{ id: string; value: string } | null>(null);
+  const editedFee = parseDeliveryFee(feeEdit?.value ?? '');
   const configSaver = useRef<ReturnType<typeof createAdminConfigSaver> | null>(null);
   if (!configSaver.current) configSaver.current = createAdminConfigSaver(supabase, {
     onDraft: setDraftConfig, onSaved: onUpdateConfig, onBusy: setConfigBusy,
@@ -1133,7 +1135,32 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                           <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Active Corridors ({config.areas.length})</span>
                           <BarChart3 size={16} className="text-slate-300" />
                         </div>
-                        {config?.areas?.map(area => (
+                        {config?.areas?.map(area => feeEdit?.id === area.id ? (
+                          <form key={area.id} dir="rtl" className="rounded-3xl border-2 border-red-500 bg-white p-4 space-y-3 text-sm font-bold"
+                            onKeyDown={e => { if (e.key === 'Escape' && !configBusy) { e.stopPropagation(); setFeeEdit(null); } }}
+                            onSubmit={e => {
+                              e.preventDefault();
+                              if (editedFee === null || configBusy) return;
+                              const areas = config.areas.map(item => item.id === area.id ? { ...item, fee: editedFee } : item);
+                              setFeeEdit(null);
+                              void syncConfig({ ...config, areas });
+                            }}>
+                            <label className="block">توصيل {area.nameAr} (جنيه)
+                              <input autoFocus dir="ltr" inputMode="decimal" disabled={configBusy}
+                                className="block mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-right text-base focus:outline-red-600"
+                                value={feeEdit.value} onFocus={e => e.target.select()}
+                                onChange={e => setFeeEdit({ id: area.id, value: e.target.value })}
+                                aria-invalid={editedFee === null} />
+                            </label>
+                            <p aria-live="polite" className={editedFee === null ? 'text-red-700' : 'text-slate-600'}>
+                              {editedFee === null ? 'اكتب سعرًا من ٠ إلى ١٠ ملايين جنيه بحد أقصى رقمين بعد الفاصلة.' : editedFee === 0 ? 'توصيل مجاني' : 'السعر الحالي ' + area.fee + ' جنيه'}
+                            </p>
+                            <div className="flex gap-2">
+                              <button disabled={configBusy || editedFee === null || editedFee === area.fee} className="flex-1 rounded-xl bg-red-600 text-white py-3 disabled:opacity-50">حفظ السعر</button>
+                              <button type="button" className="rounded-xl bg-slate-100 px-4" onClick={() => setFeeEdit(null)}>إلغاء</button>
+                            </div>
+                          </form>
+                        ) : (
                           <div key={area.id}
                             onClick={() => focusOnArea(area)}
                             className={`p-6 rounded-[2.5rem] border-2 transition-all cursor-pointer group flex items-center justify-between ${selectedAreaId === area.id ? 'bg-red-50 border-red-600 shadow-lg' : 'bg-slate-50 border-slate-100 hover:bg-white hover:border-slate-300'}`}>
@@ -1159,7 +1186,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                               </div>
                               <div>
                                 <h5 className={`font-black uppercase text-base leading-none mb-1 ${selectedAreaId === area.id ? 'text-red-600' : 'text-slate-900'}`}>{area.nameAr}</h5>
-                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{area.nameEn} • {area.fee} LE Fee</p>
+                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{area.nameEn} • {area.fee} LE Fee</p>
+                                <button type="button" disabled={configBusy || feeEdit !== null} aria-label={'تعديل سعر التوصيل لمنطقة ' + area.nameAr}
+                                  className="mt-1 inline-flex items-center gap-1 rounded-lg bg-red-50 px-2 py-2 text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-40"
+                                  onClick={e => { e.stopPropagation(); setFeeEdit({ id: area.id, value: String(area.fee) }); }}>
+                                  <Edit2 size={14} /> تعديل السعر
+                                </button>
                               </div>
                             </div>
                             <button onClick={(e) => { e.stopPropagation(); if(confirm('Delete area?')) syncConfig({ ...config, areas: config.areas.filter(a => a.id !== area.id) }); refreshExistingZones(); }}

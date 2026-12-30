@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAdminConfigSaver, upsertConfigEntry } from '../lib/adminConfig.ts';
+import { createAdminConfigSaver, upsertConfigEntry, parseDeliveryFee } from '../lib/adminConfig.ts';
+
+test('delivery fees accept Arabic digits, piastres and free delivery', () => {
+  assert.equal(parseDeliveryFee('٠'), 0);
+  assert.equal(parseDeliveryFee(' ٢٥٫٥٠ '), 25.5);
+  assert.equal(parseDeliveryFee('30.75'), 30.75);
+  for (const input of ['', ' ', '-5', '1e3', '12.345', '10000001', 'NaN'])
+    assert.equal(parseDeliveryFee(input), null);
+});
 
 test('configuration writes stay ordered and only the newest save reports success',async()=>{
  const writes=[],statuses=[],drafts=[];let finishFirst;

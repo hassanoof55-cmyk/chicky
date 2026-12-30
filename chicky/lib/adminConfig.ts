@@ -2,6 +2,12 @@ import type { SiteConfig } from '../types';
 
 export type ConfigSaveStatus = 'dirty' | 'saving' | 'saved' | 'error';
 
+export function parseDeliveryFee(input: string) {
+  const value = input.trim().replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632)).replace(/[٫,]/, '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(value) || Number(value) > 10000000) return null;
+  return Number(value);
+}
+
 export function upsertConfigEntry<T extends { id: string }>(items: T[], entry: T): T[] {
   return items.some(item => item.id === entry.id)
     ? items.map(item => item.id === entry.id ? entry : item)
