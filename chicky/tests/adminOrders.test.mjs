@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orderDateRange, fetchOrdersPage, fetchOrderStats, exportOrdersCsv, csvCell, cairoDateBoundary, EMPTY_ORDER_FILTERS, orderSearchText } from '../lib/adminOrders.ts';
+import { cairoDate, orderDateRange, fetchOrdersPage, fetchOrderStats, exportOrdersCsv, csvCell, cairoDateBoundary, EMPTY_ORDER_FILTERS, orderSearchText } from '../lib/adminOrders.ts';
 
 const builder=(result,calls=[])=>({
  select(...args){calls.push(['select',...args]);return this;},
@@ -16,10 +16,10 @@ const builder=(result,calls=[])=>({
 });
 const row=i=>({id:`CH-${String(i).padStart(6,'0')}`,created_at:'2026-11-07T12:00:00Z',customer_name:'Test',phone:'01000000000',items:[],total_price:10,status:'pending'});
 
-test('periods keep existing UTC calendar semantics including leap days and year boundaries',()=>{
- assert.deepEqual(orderDateRange('day','2024-02-29'),{from:'2024-02-29T00:00:00.000Z',until:'2024-03-01T00:00:00.000Z'});
- assert.deepEqual(orderDateRange('month','2026-12'),{from:'2026-12-01T00:00:00.000Z',until:'2027-01-01T00:00:00.000Z'});
- assert.deepEqual(orderDateRange('year','2026'),{from:'2026-01-01T00:00:00.000Z',until:'2027-01-01T00:00:00.000Z'});
+test('periods use Cairo calendar dates including leap days and year boundaries',()=>{
+ assert.deepEqual(orderDateRange('day','2024-02-29'),{from:'2024-02-28T22:00:00.000Z',until:'2024-02-29T22:00:00.000Z'});
+ assert.deepEqual(orderDateRange('month','2026-12'),{from:'2026-11-30T22:00:00.000Z',until:'2026-12-31T22:00:00.000Z'});
+ assert.deepEqual(orderDateRange('year','2026'),{from:'2025-12-31T22:00:00.000Z',until:'2026-12-31T22:00:00.000Z'});
  for(const [kind,value] of [['day','2026-02-30'],['month','2026-13'],['year',''],['other','2026']])assert.throws(()=>orderDateRange(kind,value));
 });
 test('a history page fetches 25 rows with exact total and deterministic timestamp/ID ordering',async()=>{
@@ -97,4 +97,19 @@ test('CSV escapes quotes/newlines and neutralizes formula-like customer text onl
  for(const text of ['=1+1','+201000000000','-formula','@SUM(1)','  =1','\t=1','\r=1'])assert.ok(csvCell(text).startsWith('"\''));
  assert.equal(csvCell(-25),'"-25"');assert.equal(csvCell('01000000000'),'"01000000000"');
  assert.equal(csvCell('وجبة عادية'),'"وجبة عادية"');
+});
+
+test('early morning orders share the same Cairo day in tracking and reports',()=>{
+ const range=orderDateRange('day','2026-12-30');
+ assert.equal(range.from,'2026-12-29T22:00:00.000Z');
+ assert.equal(range.until,'2026-12-30T22:00:00.000Z');
+ for(const at of ['2026-12-29T23:48:00.000Z','2026-12-30T02:31:00.000Z']){
+   assert.equal(cairoDate(new Date(at)),'2026-12-30');
+   assert.ok(at>=range.from && at<range.until);
+ }
+ assert.equal(orderDateRange('day','2026-12-29').until,range.from);
+ assert.equal(cairoDate(new Date('2026-12-31T22:01Z')),'2027-01-01');
+});
+test('Cairo spring transition skips midnight without losing the first hour',()=>{
+ assert.deepEqual(orderDateRange('day','2026-04-24'),{from:'2026-04-23T22:00:00.000Z',until:'2026-04-24T21:00:00.000Z'});
 });

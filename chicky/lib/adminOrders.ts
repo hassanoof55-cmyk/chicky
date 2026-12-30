@@ -35,20 +35,33 @@ export function orderSearchText(value: string): string {
     .replace(/[^\p{L}\p{N}\s+\-]/gu, ' ').trim().replace(/\s+/g, ' ').slice(0, 100);
 }
 
-export function cairoDateBoundary(value: string, nextDay = false): string {
-  const range = orderDateRange('day', value);
-  const wall = Date.parse(nextDay ? range.until : range.from);
-  const formatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-  let utc = wall;
-  for (let i = 0; i < 3; i++) {
-    const parts = Object.fromEntries(formatter.formatToParts(new Date(utc)).map(part => [part.type, part.value]));
-    const local = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
-    utc += wall - local;
-  }
-  return new Date(utc).toISOString();
+const cairoCalendar = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function cairoDate(now = new Date()): string {
+  const parts = Object.fromEntries(cairoCalendar.formatToParts(now).map(p => [p.type, p.value]));
+  return [parts.year, parts.month, parts.day].join('-');
 }
 
-// Preserve the UTC date-prefix semantics used by the original reports.
+// Find the first instant of the local date, even when DST skips midnight.
+function startInCairo(calendarDay: Date): string {
+  const target = calendarDay.toISOString().slice(0, 10);
+  let low = calendarDay.getTime() - 86400000;
+  let high = calendarDay.getTime();
+  while (low < high) {
+    const mid = low + Math.floor((high - low) / 2);
+    if (cairoDate(new Date(mid)) < target) low = mid + 1;
+    else high = mid;
+  }
+  return new Date(low).toISOString();
+}
+
+export function cairoDateBoundary(value: string, nextDay = false): string {
+  const range = orderDateRange('day', value);
+  return nextDay ? range.until : range.from;
+}
+
 export function orderDateRange(kind: 'day' | 'month' | 'year', value: string): OrderRange {
   const pattern = kind === 'day' ? /^\d{4}-\d{2}-\d{2}$/ : kind === 'month' ? /^\d{4}-\d{2}$/ : kind === 'year' ? /^\d{4}$/ : null;
   if (!pattern?.test(value)) throw new Error('Invalid reporting period');
@@ -59,7 +72,7 @@ export function orderDateRange(kind: 'day' | 'month' | 'year', value: string): O
   if (kind === 'day') end.setUTCDate(end.getUTCDate() + 1);
   else if (kind === 'month') end.setUTCMonth(end.getUTCMonth() + 1);
   else end.setUTCFullYear(end.getUTCFullYear() + 1);
-  return { from: start.toISOString(), until: end.toISOString() };
+  return { from: startInCairo(start), until: startInCairo(end) };
 }
 
 export async function fetchOrdersPage(client: any, page: number, signal?: AbortSignal, filters: OrderFilters = EMPTY_ORDER_FILTERS): Promise<{ orders: StoredOrder[]; total: number }> {
@@ -120,7 +133,7 @@ export async function exportOrdersCsv(client: any, range: OrderRange, signal?: A
     for (const row of data) {
       const status = row.status === 'pending' ? 'بانتظار التأكيد' : row.status === 'completed' ? 'مؤكد' : 'ملغي';
       const items = Array.isArray(row.items) ? row.items.map((item: any) => `${item?.name ?? ''} (x${item?.quantity ?? ''})`).join(' | ') : '';
-      lines.push([String(row.id).slice(-6), new Date(row.created_at).toLocaleString('ar-EG'), row.customer_name,
+      lines.push([String(row.id).slice(-6), new Date(row.created_at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }), row.customer_name,
         row.phone, row.area || 'N/A', row.total_price, status, items].map(csvCell).join(','));
     }
     if (data.length < 250) break;

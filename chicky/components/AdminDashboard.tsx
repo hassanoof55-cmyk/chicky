@@ -1,6 +1,6 @@
 import { createAdminConfigSaver, ConfigSaveStatus, upsertConfigEntry, parseDeliveryFee } from '../lib/adminConfig';
 import { disposeLeafletMap } from '../lib/leafletCleanup';
-import { fetchOrdersPage, fetchOrderStats, exportOrdersCsv, orderDateRange, ORDER_PAGE_SIZE, EMPTY_ORDER_STATS, EMPTY_ORDER_FILTERS, type OrderFilters, type AdminOrderStats } from '../lib/adminOrders';
+import { fetchOrdersPage, fetchOrderStats, exportOrdersCsv, cairoDate, orderDateRange, ORDER_PAGE_SIZE, EMPTY_ORDER_STATS, EMPTY_ORDER_FILTERS, type OrderFilters, type AdminOrderStats } from '../lib/adminOrders';
 import AdminOrderCard from './AdminOrderCard';
 import './adminOrders.css';
 
@@ -67,9 +67,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
   const [promoCodes, setPromoCodes] = useState<any[]>([]);
   const [newPromo, setNewPromo] = useState<any>({ code: '', discount_type: 'percentage', discount_value: 0, min_order_value: 0, applicable_categories: [], applicable_products: [] });
   const [filterType, setFilterType] = useState<'day' | 'month' | 'year'>('month');
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
+  const [today] = useState(() => cairoDate());
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
+  const [selectedYear, setSelectedYear] = useState(today.slice(0, 4));
   const [ordersPage, setOrdersPage] = useState(0);
   const [ordersRefresh, setOrdersRefresh] = useState(0);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -545,7 +546,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                 <div className="flex flex-wrap gap-5 items-center justify-between bg-white p-5 md:p-8 rounded-3xl border border-slate-100 shadow-sm">
                   <div>
                     <h3 className="text-3xl font-black brand-font uppercase text-slate-900">Order Analytics</h3>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">حسب تاريخ إنشاء الطلب بتوقيت UTC · المبيعات تشمل المؤكد فقط</p>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">حسب تاريخ إنشاء الطلب بتوقيت القاهرة · المبيعات تشمل المؤكد فقط</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-4">
                     <div className="flex bg-slate-100 p-1.5 rounded-xl">
@@ -573,7 +574,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                         onChange={(e) => setSelectedYear(e.target.value)}
                         className="bg-slate-50 border-2 border-slate-100 rounded-xl px-4 py-2 font-black text-xs text-slate-900 focus:border-red-600 outline-none transition-all"
                       >
-                        {Array.from({ length: new Date().getFullYear() - 2024 + 1 }, (_, i) => 2024 + i).map(y => (
+                        {Array.from({ length: Number(today.slice(0, 4)) - 2024 + 1 }, (_, i) => 2024 + i).map(y => (
                           <option key={y} value={y.toString()}>{y}</option>
                         ))}
                       </select>
@@ -587,7 +588,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose, onSign
                         try {
                           const range = orderDateRange(filterType, periodValue);
                           const csvString = await exportOrdersCsv(supabase, range, controller.signal);
-                          const dayName = filterType === 'day' ? new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(selectedDate)) : '';
+                          const dayName = filterType === 'day' ? new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'Africa/Cairo' }).format(new Date(selectedDate)) : '';
                           const fileName = `Chicky_Report_${periodValue}${dayName ? '_' + dayName : ''}`;
                           const url = URL.createObjectURL(new Blob([csvString], { type: 'text/csv;charset=utf-8;' }));
                           const link = document.createElement('a');
